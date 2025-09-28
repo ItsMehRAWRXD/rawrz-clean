@@ -1,0 +1,56 @@
+version: "3.9"
+
+services:
+  rawrz-clean:
+    build: .
+    image: rawrz-clean:latest
+    container_name: rawrz-clean
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    environment:
+      - NODE_ENV=production
+      - PORT=8080
+      - AUTH_TOKEN=${AUTH_TOKEN}
+      - JWT_SECRET=${JWT_SECRET}
+      - CORS_ORIGIN=*
+      - LOG_LEVEL=info
+    volumes:
+      - ./uploads:/app/uploads
+      - ./data:/app/data
+      - ./logs:/app/logs
+    networks:
+      - rawrz-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+
+  nginx:
+    image: nginx:alpine
+    container_name: rawrz-clean-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - rawrz-clean
+    networks:
+      - rawrz-network
+
+networks:
+  rawrz-network:
+    driver: bridge
